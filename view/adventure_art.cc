@@ -61,7 +61,7 @@ void CardPicture(DrawNode*& c, int index, int x, int y, int w, int h) {
   // The compact fan, shop thumbnails and enlarged cards have different aspect ratios.
   // Continue the SVG's flat ink color to the edge and keep its whole silhouette visible.
   Box(c, x, y, w, h, 0x203039);
-  Tile(c, "adventure/cards.png", 8, 5, index, x, y, w, h, true);
+  Tile(c, "adventure/cards.png", 8, 7, index, x, y, w, h, true);
 }
 void ItemPicture(DrawNode*& c, int index, int x, int y, int size) {
   Tile(c, "adventure/items.png", 6, 5, index, x, y, size, size, true);

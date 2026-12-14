@@ -5,7 +5,7 @@ const sharp = require('sharp');
 
 const assets = path.join(__dirname, '..', 'assets');
 const boards = [
-  { name: 'cards', cols: 8, rows: 5, tile: [144, 104], count: 40, scale: 1.75 },
+  { name: 'cards', cols: 8, rows: 7, tile: [144, 104], count: 56, scale: 1.75 },
   { name: 'items', cols: 6, rows: 5, tile: [100, 100], count: 30, scale: 2 },
   { name: 'events-1', cols: 6, rows: 5, tile: [320, 180], count: 30, scale: 4, folder: 'events', offset: 0 },
   { name: 'events-2', cols: 6, rows: 5, tile: [320, 180], count: 28, scale: 4, folder: 'events', offset: 30 },

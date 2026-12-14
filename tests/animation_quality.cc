@@ -71,8 +71,11 @@ class Probe final : public Application {
     if (!view) return false;
     Director::getInstance()->setOpenGLView(view);
     FileUtils::getInstance()->addSearchPath("Resources", true);
-    for (const char* id : {"ironclad", "LEAF_SLIME_M", "BYRDONIS", "HAUNTED_SHIP", "training_enemy",
-                           "THE_INSATIABLE", "BRUTE_RUBY_RAIDER", "SLUMBERING_BEETLE", "QUEEN"})
+    // Every baked actor, including both playable heroes: miasma is a real character
+    // rig now, not an alias, so it has to clear the same bar as the Ironclad.
+    for (const char* id : {"ironclad", "miasma", "LEAF_SLIME_M", "BYRDONIS", "HAUNTED_SHIP",
+                           "training_enemy", "THE_INSATIABLE", "BRUTE_RUBY_RAIDER",
+                           "SLUMBERING_BEETLE", "QUEEN"})
       if (!Check(id)) return false;
     result = 0;
     return false;

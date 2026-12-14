@@ -42,6 +42,8 @@ class World3D final : public cocos2d::Node {
   cocos2d::Rect ActorBounds(int actor_id) const;
   cocos2d::Vec2 RoutePoint(int route_id) const;
   void Highlight(int actor_id);
+  // A standing green haze for anything currently carrying poison. Empty clears it.
+  void SetAura(int actor_id, const std::string& vfx);
   void Play(int source_id, int target_id, const std::string& action, const std::string& vfx,
             int amount = -1);
   void PlayGroup(int source_id, const std::vector<std::pair<int, int>>& targets,

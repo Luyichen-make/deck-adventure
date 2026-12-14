@@ -35,6 +35,11 @@ namespace world = presentation3d;
 constexpr int kHero = 0;
 constexpr int kFirstEnemy = 100;
 constexpr int kExitsPerPage = 3;
+// The registry aliases "ironclad" to the shared hero mesh, so each playable
+// character needs its own actor entry for the cast to match the run.
+const char* HeroModel(Character character) {
+  return character == Character::Miasma ? "miasma" : "ironclad";
+}
 const char* RouteKind(Room room) {
   switch (room) {
     case Room::Battle:
@@ -1992,7 +1997,7 @@ class ChapterScene final : public cocos2d::Scene {
     log_.push_back(std::move(entry));
   }
   void SyncCombatActors() {
-    vector<world::Actor> cast{{kHero, "ironclad", true, run_.fight.hp > 0}};
+    vector<world::Actor> cast{{kHero, HeroModel(run_.player.character), true, run_.fight.hp > 0}};
     const auto& foes = run_.fight.foes;
     actor_keys_.resize(foes.size());
     actor_ids_.resize(foes.size(), -1);
@@ -2006,6 +2011,11 @@ class ChapterScene final : public cocos2d::Scene {
       cast.push_back({actor_ids_[i], foe.model->id, false, foe.Alive()});
     }
     world_->SetActors(cast);
+    // Poison reads as a standing condition, not a one-shot burst: anything still carrying
+    // stacks keeps the green haze until the last point of it is spent.
+    world_->SetAura(kHero, run_.fight.poison > 0 ? "Poison" : "");
+    for (size_t i = 0; i < foes.size(); ++i)
+      world_->SetAura(actor_ids_[i], foes[i].Alive() && foes[i].poison > 0 ? "Poison" : "");
     world_->Highlight(ActorId(target_));
   }
   bool SyncWorld() {
@@ -2031,7 +2041,7 @@ class ChapterScene final : public cocos2d::Scene {
                    ? StartingRegion(seed)
                    : region_;
       world_->SetStage(world::Stage::kSelection, RegionKit(region));
-      world_->SetActors({{kHero, "ironclad", true, true}});
+      world_->SetActors({{kHero, HeroModel(menu_ ? character_ : run_.player.character), true, true}});
     } else if (study) {
       const auto& model = run_.screen == Screen::Fight
                               ? *run_.fight.foes[target_].model
@@ -2040,11 +2050,11 @@ class ChapterScene final : public cocos2d::Scene {
       world_->SetActors({{kFirstEnemy, model.id, false, true}});
     } else if (facility) {
       world_->SetStage(*facility, RegionKit(region));
-      world_->SetActors({{kHero, "ironclad", true, true}});
+      world_->SetActors({{kHero, HeroModel(menu_ ? character_ : run_.player.character), true, true}});
       world_->OpenLandmark(browsing_);
     } else if (fork) {
       world_->SetStage(world::Stage::kFork, RegionKit(region));
-      world_->SetActors({{kHero, "ironclad", true, true}});
+      world_->SetActors({{kHero, HeroModel(menu_ ? character_ : run_.player.character), true, true}});
       PrepareRoutes(Reachable(run_));
     } else if (fight || reward) {
       const bool boss = reward ? reward_boss_ : run_.encounter->rank == Rank::Boss;

@@ -343,6 +343,7 @@ struct Body {
   float height;
   bool down = false;
   float remaining = 0;
+  Node* aura = nullptr;
 };
 struct Entrance {
   Route route;
@@ -757,12 +758,20 @@ struct World3D::Impl {
   void SettleDead(Body& body) {
     if (body.down) return;
     body.down = true;
+    if (body.aura) {
+      body.aura->removeFromParent();
+      body.aura = nullptr;
+    }
     body.pivot->setPosition3D(Vec3::ZERO);
     Animate(body, "Death");
   }
 
   void HoldDeath(Body& body) {
     // Write the final skeletal transforms once; Bone3D keeps the local matrices.
+    if (body.aura) {
+      body.aura->removeFromParent();
+      body.aura = nullptr;
+    }
     body.model->stopAllActions();
     auto* action = p3d::MakeAnimation(body.actor.model, "Death");
     if (action && action->getDuration() > .001f) {
@@ -849,6 +858,54 @@ struct World3D::Impl {
     burst->runAction(Sequence::create(ScaleTo::create(.16f / speed, 1.35f),
                                       DelayTime::create(.08f / speed), RemoveSelf::create(),
                                       nullptr));
+  }
+
+  // Standing poison haze: three concentric rings plus drifting motes, kept as a child of
+  // the body so it follows the actor without re-projecting every frame. The rings breathe
+  // at different rates, which reads as slow swirling rather than a pulsing target ring.
+  Node* MakeAura(const Body& body, const std::string& vfx) {
+    const Color3B rgb = EffectColor(vfx);
+    const Color4F tint(rgb.r / 255.f, rgb.g / 255.f, rgb.b / 255.f, 1.f);
+    auto* aura = Node::create();
+    aura->setCameraMask(kWorldMask);
+    const float radius = std::max(.42f, body.height * .30f);
+    for (int ring = 0; ring < 3; ++ring) {
+      auto* ink = DrawNode::create();
+      ink->setCameraMask(kWorldMask);
+      const float r = radius * (1.f - .17f * ring);
+      const int dots = 14 - 2 * ring;
+      for (int i = 0; i < dots; ++i) {
+        const float a = 2 * kPi * i / dots;
+        ink->drawDot({r * std::cos(a), r * std::sin(a)}, .028f + .012f * (2 - ring),
+                     Color4F(tint.r, tint.g, tint.b, .78f - .16f * ring));
+      }
+      ink->setRotation3D({-90, 0, 0});
+      ink->setPosition3D({0, .06f + .02f * ring, 0});
+      ink->runAction(RepeatForever::create(RotateBy::create(6.5f - 1.4f * ring,
+                                                            ring % 2 ? -360.f : 360.f)));
+      aura->addChild(ink);
+    }
+    for (int i = 0; i < 5; ++i) {
+      auto* mote = DrawNode::create();
+      mote->setCameraMask(kWorldMask);
+      mote->drawDot(Vec2::ZERO, .042f, Color4F(tint.r, tint.g, tint.b, .72f));
+      const float a = 2 * kPi * i / 5;
+      const float r = radius * .74f;
+      mote->setPosition3D({r * std::cos(a), body.height * (.28f + .1f * i), r * std::sin(a)});
+      // Each mote drifts on its own phase so the column never breathes in unison.
+      // DrawNode bakes colour into its vertices, so opacity would be ignored here:
+      // motion and scale are the only properties that actually read.
+      const float rise = body.height * (.13f + .03f * i);
+      mote->runAction(RepeatForever::create(Sequence::create(
+          DelayTime::create(.5f * i),
+          Spawn::create(MoveBy::create(1.15f, {0, rise, 0}), ScaleTo::create(1.15f, .55f),
+                        nullptr),
+          Spawn::create(MoveBy::create(1.15f, {0, -rise, 0}), ScaleTo::create(1.15f, 1.f),
+                        nullptr),
+          nullptr)));
+      aura->addChild(mote);
+    }
+    return aura;
   }
 
   void Number(Vec3 where, int amount, const std::string& vfx) {
@@ -1048,6 +1105,10 @@ void World3D::SetActors(const std::vector<Actor>& actors) {
       b.actor.alive = actor.alive;
       if (!actor.alive) {
         b.highlight->setVisible(false);
+        if (b.aura) {
+          b.aura->removeFromParent();
+          b.aura = nullptr;
+        }
         if (w.cues.empty()) w.SettleDead(b);
       }
     }
@@ -1255,6 +1316,23 @@ void World3D::Highlight(int id) {
   if (impl_->highlighted == id) return;
   impl_->highlighted = id;
   impl_->MarkSelection();
+}
+
+void World3D::SetAura(int id, const std::string& vfx) {
+  auto& w = *impl_;
+  auto found = w.bodies.find(id);
+  if (found == w.bodies.end()) return;
+  auto& body = found->second;
+  if (vfx.empty() || !body.actor.alive) {
+    if (body.aura) {
+      body.aura->removeFromParent();
+      body.aura = nullptr;
+    }
+    return;
+  }
+  if (body.aura) return;
+  body.aura = w.MakeAura(body, vfx);
+  body.root->addChild(body.aura);
 }
 
 void World3D::Play(int source, int target, const std::string& action, const std::string& vfx,
